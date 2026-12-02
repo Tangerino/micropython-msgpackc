@@ -80,23 +80,29 @@ def same(a, b):
     return type(a) is type(b) and a == b
 
 
+BATCH = 100  # objects per MicroPython run
+
+
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_cpython_msgpack_round_trip(bigint_flavour, quick, seed, tmp_path):
     flavour = bigint_flavour
     """CPython packs, msgpackc unpacks and packs again, CPython unpacks."""
     single = flavour == "float32"
     rng = random.Random(seed)
-    objs = [rand_obj(rng, single=single) for _ in range(200 if quick else 2000)]
     src = tmp_path / "in.bin"
     dst = tmp_path / "out.bin"
-    write_records(src, [msgpack.packb(o, use_bin_type=True) for o in objs])
     script = tmp_path / "interop.py"
     script.write_text(SCRIPT)
-    run_mp(flavour, script, src, dst)
-    back = read_records(dst)
-    assert len(back) == len(objs)
-    for obj, data in zip(objs, back):
-        assert same(msgpack.unpackb(data, raw=False, strict_map_key=False), obj), obj
+    # In batches: the objects are large, and all of them at once take more
+    # memory (13 GB for 2000) than a CI runner has.
+    for _ in range(2 if quick else 20):
+        objs = [rand_obj(rng, single=single) for _ in range(BATCH)]
+        write_records(src, [msgpack.packb(o, use_bin_type=True) for o in objs])
+        run_mp(flavour, script, src, dst)
+        back = read_records(dst)
+        assert len(back) == len(objs)
+        for obj, data in zip(objs, back):
+            assert same(msgpack.unpackb(data, raw=False, strict_map_key=False), obj), obj
 
 
 def test_same_bytes_as_msgpack_python(bigint_flavour, tmp_path):

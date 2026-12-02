@@ -51,6 +51,12 @@ manifest="$ROOT/firmware/manifest.py"
 # shellcheck source=esp-env.sh
 source "$ROOT/tools/esp-env.sh"
 
+# The component manager's check for newer component versions fails the build
+# when a newer version, not the locked one, uses a Kconfig option that the
+# locked one does not define: esp_hosted 3.1.0 on the ESP32-P4
+# (espressif/idf-component-manager#119).
+export IDF_COMPONENT_CHECK_NEW_VERSION=0
+
 make -C "$ROOT/micropython/mpy-cross" -j8 >/dev/null
 if [[ ! -f "$ROOT/micropython/lib/berkeley-db-1.xx/README" ]]; then
     make -C "$PORT_DIR" BOARD="$BOARD" submodules

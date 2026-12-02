@@ -18,6 +18,11 @@ from conftest import ROOT, run_mp
 from test_interop import read_records, same, write_records
 
 MAX_DEPTH = 32  # MSGPACKC_MAX_DEPTH
+# Builds with single precision floats. The longlong build also keeps a float
+# inside the object word (object representation C), in 30 bits: the last two
+# bits of the mantissa are lost.
+SINGLE = {"float32", "longlong"}
+FLOAT_IN_30_BITS = {"longlong"}
 ERROR = b"\xc1"  # never the first byte of MessagePack data: marks an exception
 
 THIRD_PARTY = ROOT / "third_party"
@@ -92,6 +97,34 @@ def to_single(obj):
     return obj
 
 
+def single_rank(x):
+    """The position of a single precision float among all of them, in order."""
+    (bits,) = struct.unpack(">i", struct.pack(">f", x))
+    return bits if bits >= 0 else -(bits & 0x7FFFFFFF)
+
+
+def close(a, b):
+    """same(), with a float up to 3 single precision steps away: what two
+    lost bits of mantissa can change."""
+    if isinstance(a, float) and isinstance(b, float):
+        if math.isnan(a) or math.isnan(b):
+            return math.isnan(a) and math.isnan(b)
+        return abs(single_rank(a) - single_rank(b)) <= 3
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(close(x, y) for x, y in zip(a, b))
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(close(a[k], b[k]) for k in a)
+    return type(a) is type(b) and a == b
+
+
+def has_float(obj):
+    if isinstance(obj, list):
+        return any(map(has_float, obj))
+    if isinstance(obj, dict):
+        return any(map(has_float, obj.values()))
+    return isinstance(obj, float)
+
+
 def key_order_is_fixed(obj):
     """No map with more than one key: msgpackc does not keep their order."""
     if isinstance(obj, list):
@@ -109,7 +142,8 @@ def test_every_valid_document_is_used():
 
 @pytest.mark.parametrize("corpus", sorted(CORPORA))
 def test_json_corpus_round_trip(flavour, corpus, tmp_path):
-    single = flavour == "float32"
+    single = flavour in SINGLE
+    lossy = flavour in FLOAT_IN_30_BITS
     cases, _ = load_corpus(corpus)
     assert cases
     src = tmp_path / "in.bin"
@@ -131,10 +165,13 @@ def test_json_corpus_round_trip(flavour, corpus, tmp_path):
             failures.append(f"{name}: {data[1:].decode()}")
             continue
         want = to_single(obj) if single else obj
-        if not same(msgpack.unpackb(data, raw=False, strict_map_key=False), want):
+        got = msgpack.unpackb(data, raw=False, strict_map_key=False)
+        if not (close(got, want) if lossy else same(got, want)):
             failures.append(f"{name}: different object")
-        elif key_order_is_fixed(want) and data != msgpack.packb(
-            want, use_bin_type=True, use_single_float=single
+        elif (
+            key_order_is_fixed(want)
+            and not (lossy and has_float(want))
+            and data != msgpack.packb(want, use_bin_type=True, use_single_float=single)
         ):
             failures.append(f"{name}: different encoding")
     assert not failures, "\n".join(failures)

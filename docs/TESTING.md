@@ -154,7 +154,8 @@ key (msgpackc does not keep the order of map keys), so must the bytes.
   of json.org's JSON_checker (33 in all).
 
 On builds with single precision floats the documents arrive with doubles and
-must come back rounded to single precision. The documents that are not valid
+must come back rounded to single precision (on the `longlong` build, which
+keeps a float in 30 bits, within its last two bits). The documents that are not valid
 JSON are not used: they test a text parser, which msgpackc does not have.
 
 ## 6. Fuzzing under sanitizers

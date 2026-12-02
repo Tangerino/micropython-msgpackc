@@ -1,3 +1,4 @@
 * text=auto eol=lf
 *.bin binary
 *.exp text eol=lf
+third_party/JSONTestSuite/test_parsing/* -text

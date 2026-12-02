@@ -4,6 +4,11 @@ All notable changes to this project. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- Tests: JSON corpora (JSONTestSuite and nativejson-benchmark) as round-trip
+  data against msgpack-python, `tests/host/test_json_corpus.py`.
+
 ## [1.0.0] - 2026-10-18
 
 First release.

@@ -118,7 +118,7 @@ tests/                        test programs (see docs/TESTING.md)
 bench/bench.py                the benchmark
 tools/                        build, flash, test and benchmark scripts
 micropython/                  MicroPython v1.29.0 (git submodule)
-third_party/                  umsgpack and msgpack-test-suite, for the tests (submodules)
+third_party/                  umsgpack, msgpack-test-suite and JSON corpora, for the tests
 ```
 
 The ESP-IDF and the Espressif toolchains are installed in `tools/esp-idf`
@@ -152,5 +152,7 @@ general purpose module.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). umsgpack and msgpack-test-suite, used by the
-tests as git submodules, are MIT licensed by their authors.
+MIT, see [LICENSE](LICENSE). umsgpack, msgpack-test-suite and
+nativejson-benchmark, used by the tests as git submodules, and the
+JSONTestSuite cases copied in `third_party/JSONTestSuite`, are MIT licensed
+by their authors.

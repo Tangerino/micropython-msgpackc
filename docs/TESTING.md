@@ -31,6 +31,7 @@ Results of version 1.0.0 (2026-10-18), all passing:
 | [umsgpack's own suite](#3-umsgpacks-own-test-suite) | same results as umsgpack | | |
 | [msgpack-test-suite](#4-conformance-msgpack-test-suite) | 318/318, double and single floats | 318/318 | 318/318 |
 | [interoperability with msgpack-python](#5-interoperability-with-msgpack-python) | 6,000 objects both ways per build, identical encodings | | |
+| [JSON corpora](#json-corpora) (added after 1.0.0) | 140 documents, 1.8 MB of MessagePack, per build | | |
 | [fuzzing](#6-fuzzing-under-sanitizers) | ASan + UBSan (clang, and gcc on Linux): 100,000 iterations per run, 1 million during development | 5,000 iterations | 5,000 iterations |
 | [coverage](#7-coverage) | 99.1% of lines, 100% of branches executed, 95.9% taken both ways | | |
 | [memory](#8-memory) | no leak; bounded allocation | no leak | no leak |
@@ -131,6 +132,30 @@ implementation for CPython. `tests/host/test_interop.py`:
   objects must survive both directions;
 - checks that, for the same value, msgpackc and msgpack-python choose the
   same encoding, byte for byte, at every size boundary.
+
+### JSON corpora
+
+JSON has no official conformance suite, but two collections are what JSON
+parsers in C, Java, Python and other languages are commonly tested with.
+`tests/host/test_json_corpus.py` uses their documents as data: CPython parses
+each one, msgpack-python packs it, msgpackc unpacks it and packs it again on
+MicroPython. The object must be the same and, when no map has more than one
+key (msgpackc does not keep the order of map keys), so must the bytes.
+
+- [JSONTestSuite](https://github.com/nst/JSONTestSuite) ("Parsing JSON is a
+  Minefield"): the 95 documents every parser must accept, plus the
+  implementation-defined ones that CPython and msgpack-python accept (107 in
+  all): strings with escapes, surrogate pairs and unusual code points,
+  numbers at the limits of a double, empty and duplicated keys. One of them
+  nests 500 arrays and must be refused with `RuntimeError`.
+- [nativejson-benchmark](https://github.com/miloyip/nativejson-benchmark):
+  three real files (`twitter.json`, `canada.json` with 111,000 floats,
+  `citm_catalog.json`), its number round-trip cases and the valid documents
+  of json.org's JSON_checker (33 in all).
+
+On builds with single precision floats the documents arrive with doubles and
+must come back rounded to single precision. The documents that are not valid
+JSON are not used: they test a text parser, which msgpackc does not have.
 
 ## 6. Fuzzing under sanitizers
 

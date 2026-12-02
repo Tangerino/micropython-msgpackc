@@ -46,7 +46,8 @@ help:
 	@echo "  make format / make lint    MicroPython code style (uncrustify, ruff)"
 
 setup:
-	git submodule update --init micropython third_party/micropython-msgpack third_party/msgpack-test-suite
+	git submodule update --init micropython third_party/micropython-msgpack third_party/msgpack-test-suite \
+		third_party/nativejson-benchmark
 	$(MAKE) -C micropython/ports/unix submodules
 	$(MAKE) -C micropython/mpy-cross -j8
 ifdef UV

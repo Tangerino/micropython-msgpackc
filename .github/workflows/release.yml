@@ -1,7 +1,8 @@
 name: Release
 
-# On a version tag (v1.2.3): build the ready-made firmware and publish them
-# in a GitHub release, with the notes from tools/release-notes.sh.
+# On a version tag (v1.2.3): build the ready-made firmware and the native
+# module (msgpackc.mpy) of each architecture, and publish them in a GitHub
+# release, with the notes from tools/release-notes.sh.
 
 on:
   push:
@@ -46,8 +47,53 @@ jobs:
           name: firmware-${{ matrix.name }}
           path: dist/*.bin
 
+  natmod:
+    # msgpackc-<arch>.mpy, and msgpackc-<arch>.json for mip to install it as
+    # msgpackc.mpy.
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        arch: [armv6m, armv7m, armv7emsp, armv7emdp, rv32imc]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: astral-sh/setup-uv@v10.3.0
+      - name: Install the cross compilers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi \
+            gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf
+      - run: make setup
+      - run: tools/build-natmod.sh ${{ matrix.arch }}
+      - run: tools/package-natmod.sh ${{ matrix.arch }} "${GITHUB_REF_NAME#v}" dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: natmod-${{ matrix.arch }}
+          path: dist/*
+
+  natmod-xtensawin:
+    runs-on: ubuntu-24.04
+    container: espressif/idf:v5.5.2
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Build
+        shell: bash
+        run: |
+          git config --global --add safe.directory '*'
+          . "$IDF_PATH/export.sh"
+          pip install ar
+          tools/build-natmod.sh xtensawin
+          tools/package-natmod.sh xtensawin "${GITHUB_REF_NAME#v}" dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: natmod-xtensawin
+          path: dist/*
+
   release:
-    needs: firmware
+    needs: [firmware, natmod, natmod-xtensawin]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -64,5 +110,5 @@ jobs:
           version=${GITHUB_REF_NAME#v}
           grep -q "\"$version\"" cmodules/msgpackc/modmsgpackc.c || { echo "tag $GITHUB_REF_NAME does not match msgpackc.__version__"; exit 1; }
           tools/release-notes.sh "$version" > notes.md
-          (cd dist && sha256sum -- *.bin > SHA256SUMS)
+          (cd dist && sha256sum -- *.bin *.mpy > SHA256SUMS)
           gh release create "$GITHUB_REF_NAME" dist/* --title "msgpackc $version" --notes-file notes.md

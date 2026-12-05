@@ -21,11 +21,13 @@ jobs:
 
   unix:
     # Every unix configuration of tools/build-unix.sh, with the host tests.
+    # "natmod" is MicroPython without the module, importing the native module
+    # build (msgpackc.mpy for x64) instead.
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        flavour: [standard, float32, longlong, sanitize, coverage]
+        flavour: [standard, float32, longlong, sanitize, coverage, natmod]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -71,6 +73,53 @@ jobs:
       - run: make -C micropython/ports/unix submodules && make -C micropython/mpy-cross
       - run: tools/build-unix.sh minimal
       - run: build/unix-minimal/micropython -c "import msgpackc; print(msgpackc.loads(msgpackc.dumps([1, 'a', b'b', None])))"
+
+  natmod-qemu:
+    # The native module for ARM and RISC-V microcontrollers, tested on the
+    # MicroPython qemu port (tools/test-qemu.sh).
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [armv6m, armv7m, armv7emsp, armv7emdp, rv32imc]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: astral-sh/setup-uv@v10.3.0
+      - name: Install the emulator and the cross compilers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-arm qemu-system-misc gcc-arm-none-eabi \
+            libnewlib-arm-none-eabi gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf
+      - run: make setup
+      - run: tools/test-qemu.sh ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: natmod-${{ matrix.arch }}
+          path: build/natmod/${{ matrix.arch }}/msgpackc.mpy
+
+  natmod-xtensawin:
+    # The native module for the ESP32, ESP32-S2 and ESP32-S3. No emulator of
+    # MicroPython's runs Xtensa code: this is a build check, and the tests of
+    # this architecture are run on a board (tools/test-device.sh).
+    runs-on: ubuntu-24.04
+    container: espressif/idf:v5.5.2
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Build
+        shell: bash
+        run: |
+          git config --global --add safe.directory '*'
+          . $IDF_PATH/export.sh
+          pip install ar
+          tools/build-natmod.sh xtensawin
+      - uses: actions/upload-artifact@v7
+        with:
+          name: natmod-xtensawin
+          path: build/natmod/xtensawin/msgpackc.mpy
 
   esp32:
     # Firmware for each chip family, built in Espressif's own image.

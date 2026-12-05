@@ -80,6 +80,7 @@ ORDER = {
     "esp32": "ESP32, internal RAM",
     "esp32-psram": "ESP32, PSRAM",
     "esp32-p4": "ESP32-P4",
+    "esp32-p4-natmod": "ESP32-P4, native module",
     "unix-macos": "unix port, Apple Silicon",
 }
 

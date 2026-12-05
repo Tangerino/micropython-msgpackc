@@ -11,6 +11,8 @@ make USER_C_MODULES=/path/to/cmodules
 ```
 
 - `modmsgpackc.c`: the module, one file, no dependency besides MicroPython.
+  The same file builds as a native module (`msgpackc.mpy`), with the
+  adapters in [../../natmod](../../natmod/README.md).
 - `micropython.cmake`, `micropython.mk`: its build rules.
 
 Optional: `-DMSGPACKC_MAX_DEPTH=n` changes the nesting limit (default 32).

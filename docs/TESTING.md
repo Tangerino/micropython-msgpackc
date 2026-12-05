@@ -16,6 +16,7 @@ angles, each able to catch what the others miss.
 - [7. Coverage](#7-coverage)
 - [8. Memory](#8-memory)
 - [9. Real hardware](#9-real-hardware)
+- [10. The native module](#10-the-native-module)
 - [Build configurations](#build-configurations)
 - [Benchmarks](#benchmarks)
 - [Problems found along the way](#problems-found-along-the-way)
@@ -50,6 +51,8 @@ build.
 | `make coverage` | the suites on the coverage build, then the coverage report | ~2 min |
 | `make test-device PORT=...` | suite, differential, conformance and fuzzer on a board | ~15 min |
 | `tools/docker-ci.sh` | the unix jobs of the CI, in an Ubuntu container | slow |
+| `tools/docker-ci.sh natmod` | the host tests on the native module (x86-64) | slow |
+| `tools/test-qemu.sh ARCH` | suite, differential, conformance and fuzzer on the native module, on an emulated ARM or RISC-V microcontroller | ~5 min |
 
 The host tests are driven by `pytest` (`tests/host/`); each one runs a
 MicroPython program on a unix build of the module. Select the builds with
@@ -192,6 +195,30 @@ The suite, the differential test, the conformance check and the fuzzer run on
 real boards with `make test-device`, using the test firmware described in
 [HARDWARE_TESTING.md](HARDWARE_TESTING.md).
 
+## 10. The native module
+
+`msgpackc.mpy` ([natmod/README.md](../natmod/README.md)) is built from the
+same source as the firmware module and runs the same tests, on three kinds of
+target:
+
+- **unix port, x86-64**: the `natmod` flavour is a MicroPython without the
+  module, with `msgpackc.mpy` on its import path. All the host tests above
+  run on it, in CI.
+- **emulated microcontrollers**: `tools/test-qemu.sh ARCH` builds MicroPython's
+  qemu port without the module, puts `msgpackc.mpy` in its ROM filesystem and
+  runs the suite, the differential test, the conformance check and the fuzzer,
+  as `make test-device` does on a board. In CI for `armv6m` and `armv7m`
+  (Cortex-M3), `armv7emsp` and `armv7emdp` (Cortex-M7 with single and double
+  precision firmware) and `rv32imc` (RISC-V 32). There the suite is 11 files:
+  `aloader` is skipped (asyncio does not run on that port) and `large` (heap).
+- **boards**: `tools/build-esp32.sh BOARD --natmod` builds the test firmware
+  of section 9 without the module, importing `msgpackc.mpy` from its RAM
+  filesystem. Version 1.1.0 was run this way on the ESP32-P4: suite 13/13,
+  differential 3 seeds, conformance 318/318, fuzzer 5,000 iterations.
+
+Xtensa (`xtensawin`: ESP32, S2, S3) has no emulated board in MicroPython: CI
+only builds that file.
+
 ## Build configurations
 
 | build | where | floats | ints | notes |
@@ -202,11 +229,16 @@ real boards with `make test-device`, using the test firmware described in
 | unix `minimal` | Linux (CI) | none | | build check of the smallest configuration |
 | unix `sanitize` | macOS, Linux (CI) | double | arbitrary precision | ASan + UBSan |
 | unix `coverage` | macOS, Linux (CI) | double | arbitrary precision | gcov |
+| unix `natmod` | Linux x86-64 (CI) | double | arbitrary precision | MicroPython without the module + `msgpackc.mpy` (x64) |
+| qemu `armv6m`, `armv7m` | Linux (CI) | single | arbitrary precision | `msgpackc.mpy` on a Cortex-M3 (mps2-an385), soft floats |
+| qemu `armv7emsp`, `armv7emdp` | Linux (CI) | single, double | arbitrary precision | `msgpackc.mpy` on a Cortex-M7 (mps2-an500), hardware floats |
+| qemu `rv32imc` | Linux (CI) | single | arbitrary precision | `msgpackc.mpy` on RISC-V 32 (virt), soft floats |
 | ESP32 (Xtensa) | ESP32-PICO-V3-02 board | single | arbitrary precision | with and without PSRAM |
 | ESP32-P4 (RISC-V) | ESP32-P4 board | single | arbitrary precision | 32 MiB PSRAM |
 
 The CI also builds the firmware for ESP32, ESP32-S3, ESP32-C3, ESP32-C6 and
-ESP32-P4.
+ESP32-P4, and the native module for Xtensa (`xtensawin`), which no emulator
+of MicroPython's runs.
 
 ## Benchmarks
 

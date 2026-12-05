@@ -101,6 +101,36 @@ Heap allocated per call (bytes) and encoded size:
 | map x100 | 624 | 46352 | 1216 | 4016 | 13984 | 4240 | 1190 B |
 | bytes 1 KiB | 1056 | 2384 | - | 1056 | 1200 | - | - |
 
+## ESP32-P4, native module
+
+ESP32-P4 rev 1.0 (RISC-V, 360 MHz), heap in 32 MiB PSRAM, firmware ESP32_GENERIC_P4/PRE_REV3 without the module, which imports the native module `msgpackc.mpy` (rv32imc, version 1.1.0) — MicroPython `Generic ESP32P4 with pre revision 3 chip with ESP32-P4 1.29.0`, floats: single, 2026-12-05.
+
+| payload | size | msgpackc dumps | umsgpack dumps | speed-up | json dumps | msgpackc loads | umsgpack loads | speed-up | json loads |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| int | 1 B | 42.7 | 116 | **2.7x** | 17.6 | 4.2 | 66.7 | **15.8x** | 4.7 |
+| telemetry | 51 B | 67.9 | 1506 | **22.2x** | 126 | 74.6 | 967 | **13.0x** | 104 |
+| telemetry x20 | 1023 B | 816 | 30993 | **38.0x** | 3309 | 1465 | 20369 | **13.9x** | 2184 |
+| config | 336 B | 221 | 12282 | **55.6x** | 825 | 422 | 7874 | **18.7x** | 611 |
+| int list x100 | 343 B | 205 | 12196 | **59.6x** | 651 | 185 | 9446 | **51.0x** | 507 |
+| float list x100 | 503 B | 310 | 14102 | **45.5x** | 3061 | 425 | 8121 | **19.1x** | 917 |
+| str list x50 | 393 B | 230 | 6741 | **29.3x** | 734 | 833 | 4475 | **5.4x** | 988 |
+| map x100 | 603 B | 488 | 22820 | **46.7x** | 2656 | 2631 | 16740 | **6.4x** | 3933 |
+| bytes 1 KiB | 1027 B | 1599 | 4128 | **2.6x** | - | 1579 | 1320 | **0.8x** | - |
+
+Heap allocated per call (bytes) and encoded size:
+
+| payload | msgpackc dumps | umsgpack dumps | json dumps | msgpackc loads | umsgpack loads | json loads | json size |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| int | 32 | 304 | 32 | 0 | 112 | 0 | 2 B |
+| telemetry | 112 | 3120 | 112 | 160 | 1024 | 160 | 88 B |
+| telemetry x20 | 1680 | 60928 | 1840 | 3296 | 19680 | 3360 | 1810 B |
+| config | 368 | 24224 | 608 | 944 | 8304 | 960 | 589 B |
+| int list x100 | 368 | 21808 | 752 | 416 | 10464 | 528 | 723 B |
+| float list x100 | 528 | 22144 | 896 | 2016 | 10464 | 2128 | 870 B |
+| str list x50 | 416 | 12304 | 560 | 1824 | 4608 | 1872 | 540 B |
+| map x100 | 624 | 46352 | 1216 | 4016 | 13984 | 4240 | 1190 B |
+| bytes 1 KiB | 1056 | 2384 | - | 1056 | 1200 | - | - |
+
 ## unix port, Apple Silicon
 
 Apple Silicon Mac (arm64), unix port, standard build (double precision floats) — MicroPython `darwin`, floats: double, host: Darwin arm64, 2026-10-18.

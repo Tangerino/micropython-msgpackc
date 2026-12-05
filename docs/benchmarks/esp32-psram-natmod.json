@@ -1,0 +1,244 @@
+{
+ "label": "esp32-psram-natmod",
+ "description": "ESP32-PICO-V3-02 (Xtensa, 240 MHz), heap in PSRAM, firmware ESP32_GENERIC/SPIRAM without the module, which imports the native module `msgpackc.mpy` (xtensawin, version 1.1.0)",
+ "platform": "Generic ESP32 module with SPIRAM with ESP32 1.29.0",
+ "host": null,
+ "float": "single",
+ "date": "2026-12-05",
+ "results": [
+  {
+   "dumps_alloc": 32,
+   "loads_alloc": 0,
+   "dumps_us": 145.40625,
+   "loads_us": 12.446777,
+   "payload": "int",
+   "lib": "msgpackc",
+   "size": 1
+  },
+  {
+   "dumps_alloc": 304,
+   "loads_alloc": 112,
+   "dumps_us": 836.52344,
+   "loads_us": 435.57228,
+   "payload": "int",
+   "lib": "umsgpack",
+   "size": 1
+  },
+  {
+   "dumps_alloc": 32,
+   "loads_alloc": 0,
+   "dumps_us": 131.31299,
+   "loads_us": 16.091858,
+   "payload": "int",
+   "lib": "json",
+   "size": 2
+  },
+  {
+   "dumps_alloc": 112,
+   "loads_alloc": 160,
+   "dumps_us": 242.94532,
+   "loads_us": 391.13964,
+   "payload": "telemetry",
+   "lib": "msgpackc",
+   "size": 51
+  },
+  {
+   "dumps_alloc": 3120,
+   "loads_alloc": 1024,
+   "dumps_us": 10401.5624,
+   "loads_us": 5350.7344,
+   "payload": "telemetry",
+   "lib": "umsgpack",
+   "size": 51
+  },
+  {
+   "dumps_alloc": 112,
+   "loads_alloc": 160,
+   "dumps_us": 755.7969,
+   "loads_us": 616.49024,
+   "payload": "telemetry",
+   "lib": "json",
+   "size": 88
+  },
+  {
+   "dumps_alloc": 1680,
+   "loads_alloc": 3296,
+   "dumps_us": 3444.02336,
+   "loads_us": 8440.0,
+   "payload": "telemetry x20",
+   "lib": "msgpackc",
+   "size": 1023
+  },
+  {
+   "dumps_alloc": 60928,
+   "loads_alloc": 19680,
+   "dumps_us": 207946.0,
+   "loads_us": 105775.75,
+   "payload": "telemetry x20",
+   "lib": "umsgpack",
+   "size": 1023
+  },
+  {
+   "dumps_alloc": 1840,
+   "loads_alloc": 3360,
+   "dumps_us": 12028.781,
+   "loads_us": 10957.0,
+   "payload": "telemetry x20",
+   "lib": "json",
+   "size": 1810
+  },
+  {
+   "dumps_alloc": 368,
+   "loads_alloc": 944,
+   "dumps_us": 817.9492,
+   "loads_us": 2034.5,
+   "payload": "config",
+   "lib": "msgpackc",
+   "size": 336
+  },
+  {
+   "dumps_alloc": 24224,
+   "loads_alloc": 8304,
+   "dumps_us": 80655.0,
+   "loads_us": 46842.25,
+   "payload": "config",
+   "lib": "umsgpack",
+   "size": 336
+  },
+  {
+   "dumps_alloc": 608,
+   "loads_alloc": 960,
+   "dumps_us": 2952.5156,
+   "loads_us": 3371.125,
+   "payload": "config",
+   "lib": "json",
+   "size": 589
+  },
+  {
+   "dumps_alloc": 368,
+   "loads_alloc": 416,
+   "dumps_us": 763.6836,
+   "loads_us": 766.1094,
+   "payload": "int list x100",
+   "lib": "msgpackc",
+   "size": 343
+  },
+  {
+   "dumps_alloc": 21808,
+   "loads_alloc": 10464,
+   "dumps_us": 77591.25,
+   "loads_us": 70346.25,
+   "payload": "int list x100",
+   "lib": "umsgpack",
+   "size": 343
+  },
+  {
+   "dumps_alloc": 752,
+   "loads_alloc": 528,
+   "dumps_us": 2566.9376,
+   "loads_us": 1897.92184,
+   "payload": "int list x100",
+   "lib": "json",
+   "size": 723
+  },
+  {
+   "dumps_alloc": 528,
+   "loads_alloc": 2016,
+   "dumps_us": 1068.9141,
+   "loads_us": 2147.2188,
+   "payload": "float list x100",
+   "lib": "msgpackc",
+   "size": 503
+  },
+  {
+   "dumps_alloc": 22144,
+   "loads_alloc": 10464,
+   "dumps_us": 82675.5,
+   "loads_us": 52080.25,
+   "payload": "float list x100",
+   "lib": "umsgpack",
+   "size": 503
+  },
+  {
+   "dumps_alloc": 896,
+   "loads_alloc": 2128,
+   "dumps_us": 11490.9376,
+   "loads_us": 4006.2812,
+   "payload": "float list x100",
+   "lib": "json",
+   "size": 870
+  },
+  {
+   "dumps_alloc": 416,
+   "loads_alloc": 1824,
+   "dumps_us": 990.16016,
+   "loads_us": 5473.9376,
+   "payload": "str list x50",
+   "lib": "msgpackc",
+   "size": 393
+  },
+  {
+   "dumps_alloc": 12304,
+   "loads_alloc": 4608,
+   "dumps_us": 37644.25,
+   "loads_us": 26167.5,
+   "payload": "str list x50",
+   "lib": "umsgpack",
+   "size": 393
+  },
+  {
+   "dumps_alloc": 560,
+   "loads_alloc": 1872,
+   "dumps_us": 2780.961,
+   "loads_us": 6239.797,
+   "payload": "str list x50",
+   "lib": "json",
+   "size": 540
+  },
+  {
+   "dumps_alloc": 624,
+   "loads_alloc": 4016,
+   "dumps_us": 1942.8438,
+   "loads_us": 13294.75,
+   "payload": "map x100",
+   "lib": "msgpackc",
+   "size": 603
+  },
+  {
+   "dumps_alloc": 46352,
+   "loads_alloc": 13984,
+   "dumps_us": 136677.0,
+   "loads_us": 99433.75,
+   "payload": "map x100",
+   "lib": "umsgpack",
+   "size": 603
+  },
+  {
+   "dumps_alloc": 1216,
+   "loads_alloc": 4240,
+   "dumps_us": 10475.625,
+   "loads_us": 17834.75,
+   "payload": "map x100",
+   "lib": "json",
+   "size": 1190
+  },
+  {
+   "dumps_alloc": 1056,
+   "loads_alloc": 1056,
+   "dumps_us": 3665.5624,
+   "loads_us": 3421.92184,
+   "payload": "bytes 1 KiB",
+   "lib": "msgpackc",
+   "size": 1027
+  },
+  {
+   "dumps_alloc": 2384,
+   "loads_alloc": 1200,
+   "dumps_us": 9164.125,
+   "loads_us": 3551.5156,
+   "payload": "bytes 1 KiB",
+   "lib": "umsgpack",
+   "size": 1027
+  }
+ ]
+}

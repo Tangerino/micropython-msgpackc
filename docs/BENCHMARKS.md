@@ -71,6 +71,36 @@ Heap allocated per call (bytes) and encoded size:
 | map x100 | 624 | 46352 | 1216 | 4016 | 13984 | 4240 | 1190 B |
 | bytes 1 KiB | 1056 | 2384 | - | 1056 | 1200 | - | - |
 
+## ESP32, PSRAM, native module
+
+ESP32-PICO-V3-02 (Xtensa, 240 MHz), heap in PSRAM, firmware ESP32_GENERIC/SPIRAM without the module, which imports the native module `msgpackc.mpy` (xtensawin, version 1.1.0) — MicroPython `Generic ESP32 module with SPIRAM with ESP32 1.29.0`, floats: single, 2026-12-05.
+
+| payload | size | msgpackc dumps | umsgpack dumps | speed-up | json dumps | msgpackc loads | umsgpack loads | speed-up | json loads |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| int | 1 B | 145 | 837 | **5.8x** | 131 | 12.4 | 436 | **35.0x** | 16.1 |
+| telemetry | 51 B | 243 | 10402 | **42.8x** | 756 | 391 | 5351 | **13.7x** | 616 |
+| telemetry x20 | 1023 B | 3444 | 207946 | **60.4x** | 12029 | 8440 | 105776 | **12.5x** | 10957 |
+| config | 336 B | 818 | 80655 | **98.6x** | 2953 | 2034 | 46842 | **23.0x** | 3371 |
+| int list x100 | 343 B | 764 | 77591 | **101.6x** | 2567 | 766 | 70346 | **91.8x** | 1898 |
+| float list x100 | 503 B | 1069 | 82676 | **77.3x** | 11491 | 2147 | 52080 | **24.3x** | 4006 |
+| str list x50 | 393 B | 990 | 37644 | **38.0x** | 2781 | 5474 | 26168 | **4.8x** | 6240 |
+| map x100 | 603 B | 1943 | 136677 | **70.3x** | 10476 | 13295 | 99434 | **7.5x** | 17835 |
+| bytes 1 KiB | 1027 B | 3666 | 9164 | **2.5x** | - | 3422 | 3552 | **1.0x** | - |
+
+Heap allocated per call (bytes) and encoded size:
+
+| payload | msgpackc dumps | umsgpack dumps | json dumps | msgpackc loads | umsgpack loads | json loads | json size |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| int | 32 | 304 | 32 | 0 | 112 | 0 | 2 B |
+| telemetry | 112 | 3120 | 112 | 160 | 1024 | 160 | 88 B |
+| telemetry x20 | 1680 | 60928 | 1840 | 3296 | 19680 | 3360 | 1810 B |
+| config | 368 | 24224 | 608 | 944 | 8304 | 960 | 589 B |
+| int list x100 | 368 | 21808 | 752 | 416 | 10464 | 528 | 723 B |
+| float list x100 | 528 | 22144 | 896 | 2016 | 10464 | 2128 | 870 B |
+| str list x50 | 416 | 12304 | 560 | 1824 | 4608 | 1872 | 540 B |
+| map x100 | 624 | 46352 | 1216 | 4016 | 13984 | 4240 | 1190 B |
+| bytes 1 KiB | 1056 | 2384 | - | 1056 | 1200 | - | - |
+
 ## ESP32-P4
 
 ESP32-P4 rev 1.0 (RISC-V, 360 MHz), heap in 32 MiB PSRAM, test firmware ESP32_GENERIC_P4/PRE_REV3 — MicroPython `Generic ESP32P4 with pre revision 3 chip with ESP32-P4 1.29.0`, floats: single, 2026-10-18.

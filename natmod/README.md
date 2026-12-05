@@ -119,13 +119,13 @@ The first two run in CI on every push. Where each file of version 1.1.0 ran:
 | `armv6m`, `armv7m` | emulated Cortex-M3 (qemu mps2-an385, soft floats) |
 | `armv7emsp`, `armv7emdp` | emulated Cortex-M7 (qemu mps2-an500), with single and double precision firmware |
 | `rv32imc` | emulated RISC-V 32 (qemu virt, the float ABI of the ESP32-C3 and C6), and an ESP32-P4 board |
-| `xtensawin` | built only: MicroPython has no emulated Xtensa board |
+| `xtensawin` | an ESP32 board (ESP32-PICO-V3-02); MicroPython has no emulated Xtensa board, so CI only builds this file |
 
 Before the two builds shared one source, the native port passed the device
 tests on four boards: ESP32 (ESP32-PICO-V3-02), ESP32-P4, Raspberry Pi Pico
 and STM32L496G-DISCO, the last two running the firmware from micropython.org.
-That code is not the code of 1.1.0, so of those results only the ESP32-P4 one,
-repeated with 1.1.0, is claimed here.
+That code is not the code of 1.1.0, so of those results only the ESP32 and
+ESP32-P4 ones, repeated with 1.1.0, are claimed here.
 
 ## Credits
 

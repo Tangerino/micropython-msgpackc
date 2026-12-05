@@ -32,6 +32,7 @@ Time to pack and unpack a list of 20 telemetry records (1 KiB), and heap allocat
 |---|--:|--:|--:|--:|--:|--:|
 | ESP32, internal RAM | **1204 µs**, 1040 B | 147757 µs, 60928 B | **122.7x** faster | **3833 µs**, 3296 B | 97049 µs, 19680 B | **25.3x** faster |
 | ESP32, PSRAM | **2059 µs**, 1040 B | 169922 µs, 60928 B | **82.5x** faster | **5829 µs**, 3296 B | 118470 µs, 19680 B | **20.3x** faster |
+| ESP32, PSRAM, native module | **3444 µs**, 1680 B | 207946 µs, 60928 B | **60.4x** faster | **8440 µs**, 3296 B | 105776 µs, 19680 B | **12.5x** faster |
 | ESP32-P4 | **323 µs**, 1040 B | 24668 µs, 60928 B | **76.3x** faster | **791 µs**, 3296 B | 17104 µs, 19680 B | **21.6x** faster |
 | ESP32-P4, native module | **816 µs**, 1680 B | 30993 µs, 60928 B | **38.0x** faster | **1465 µs**, 3296 B | 20369 µs, 19680 B | **13.9x** faster |
 | unix port, Apple Silicon | **2.7 µs**, 1216 B | 196 µs, 120096 B | **74.0x** faster | **16.4 µs**, 5312 B | 169 µs, 38080 B | **10.3x** faster |

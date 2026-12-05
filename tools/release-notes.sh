@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Print the GitHub release notes of a version: its CHANGELOG.md section and
-# the table of ready-made firmware attached to the release.
+# the tables of native module files and ready-made firmware attached to the
+# release.
 #
-# Usage: tools/release-notes.sh 1.0.0
+# Usage: tools/release-notes.sh 1.1.0
 #        tools/release-notes.sh --mp-version   (prints e.g. v1.29.0)
-# Used by .github/workflows/release.yml; the firmware file names must match
-# the ones it builds.
+# Used by .github/workflows/release.yml; the file names must match the ones
+# it builds (and tools/package-natmod.sh).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -30,8 +31,32 @@ fi
 
 fw() { echo "$1-$MP_VERSION-msgpackc-$VERSION.bin"; }
 
+base="https://github.com/Tangerino/micropython-msgpackc/releases/download/v$VERSION"
+
 cat <<EOF
 $changes
+
+## Native module: no firmware to build
+
+\`msgpackc.mpy\` is the module as one file, for a board running MicroPython
+$MP_VERSION without msgpackc inside, such as the firmware from micropython.org.
+Install the one for your board with
+[mpremote](https://docs.micropython.org/en/latest/reference/mpremote.html):
+
+| Your board | Command |
+|---|---|
+| ESP32, ESP32-S2, ESP32-S3 | \`mpremote mip install $base/msgpackc-xtensawin.json\` |
+| ESP32-C3, ESP32-C6, ESP32-P4 | \`mpremote mip install $base/msgpackc-rv32imc.json\` |
+| Raspberry Pi Pico (RP2040), Cortex-M0/M0+ | \`mpremote mip install $base/msgpackc-armv6m.json\` |
+| Cortex-M3 | \`mpremote mip install $base/msgpackc-armv7m.json\` |
+| Cortex-M4/M7, firmware with single precision floats (STM32F4, STM32L4...) | \`mpremote mip install $base/msgpackc-armv7emsp.json\` |
+| Cortex-M7, firmware with double precision floats (STM32F7, STM32H7...) | \`mpremote mip install $base/msgpackc-armv7emdp.json\` |
+
+Or download \`msgpackc-<arch>.mpy\` below and copy it to the board as
+\`msgpackc.mpy\`. It is the same module as in the firmware below, somewhat
+slower; see
+[natmod/README.md](https://github.com/Tangerino/micropython-msgpackc/blob/v$VERSION/natmod/README.md)
+for the differences and for how each file was tested.
 
 ## Ready-made firmware
 

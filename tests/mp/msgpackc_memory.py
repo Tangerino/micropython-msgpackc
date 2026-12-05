@@ -19,13 +19,14 @@ def heap_after(n):
     return gc.mem_alloc()
 
 
-# The conservative GC makes the figure wander by a few dozen bytes; a leak
-# would grow with the number of calls (5000 calls leaking 1 byte = 5000).
-heap_after(10)
+# The conservative GC makes the figure wander, by a few hundred bytes until it
+# settles (one stale reference keeps a whole decoded record); a leak would
+# grow with the number of calls (5000 calls leaking 1 byte = 5000).
+heap_after(100)
 a = heap_after(100)
 heap_after(1000)
 b = heap_after(5000)
-print("no leak:", b - a <= 256)
+print("no leak:", b - a <= 1024)
 
 # bytes allocated by one call (the GC is off, so nothing is reclaimed meanwhile)
 gc.collect()

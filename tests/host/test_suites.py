@@ -6,7 +6,7 @@ import os
 import shutil
 import subprocess
 
-from conftest import INTBIG_TESTS, LONGLONG, ROOT, micropython, run_mp
+from conftest import INTBIG_TESTS, LONGLONG, ROOT, micropypath, micropython, run_mp
 
 PETER = ROOT / "third_party" / "micropython-msgpack"
 
@@ -17,9 +17,13 @@ def test_run_tests_suite(flavour):
         for p in (ROOT / "tests" / "mp").glob("*.py")
         if flavour not in LONGLONG or p.name not in INTBIG_TESTS
     )
-    env = dict(os.environ, MICROPY_MICROPYTHON=str(micropython(flavour)))
+    env = dict(
+        os.environ,
+        MICROPY_MICROPYTHON=str(micropython(flavour)),
+        MICROPYPATH=micropypath(flavour),
+    )
     proc = subprocess.run(
-        ["python3", "run-tests.py", "--heapsize", "32M", *tests],
+        ["python3", "run-tests.py", "--keep-path", "--heapsize", "32M", *tests],
         cwd=ROOT / "micropython" / "tests",
         capture_output=True,
         text=True,
@@ -59,7 +63,7 @@ def test_umsgpack_own_suite(bigint_flavour, tmp_path):
     shutil.copy(PETER / "test_umsgpack.py", tmp_path)
 
     def failed(path):
-        env = dict(os.environ, MICROPYPATH=f"{path}:{unittest}:.frozen")
+        env = dict(os.environ, MICROPYPATH=micropypath(flavour, path, unittest))
         proc = subprocess.run(
             [str(micropython(flavour)), "-X", "heapsize=64M", "test_umsgpack.py"],
             cwd=tmp_path, capture_output=True, text=True, env=env,

@@ -84,7 +84,8 @@ details, and what the native module costs against the firmware build.
 ## Built into the firmware
 
 Compiled into MicroPython, `msgpackc` is faster (see the table above) and
-takes about 12 KiB of flash (15 KiB on RISC-V chips), no RAM.
+takes about 12 KiB of flash (15 KiB on RISC-V chips) and reserves no RAM:
+only the calls allocate, from the heap.
 
 - **Ready-made firmware** for ESP32 (with and without PSRAM), S3, C3, C6 and
   P4 is in each [release](https://github.com/Tangerino/micropython-msgpackc/releases/latest),

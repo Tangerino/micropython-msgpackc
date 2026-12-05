@@ -6,6 +6,22 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-05
+
+- Native module: `msgpackc.mpy`, the same module as one file for a board
+  whose firmware was built without it, such as the firmware from
+  micropython.org. Built from the same source as the firmware module
+  (`natmod/`, `tools/build-natmod.sh`) for `xtensawin` (ESP32, S2, S3),
+  `rv32imc` (ESP32-C3, C6, P4), `armv6m` (RP2040), `armv7m`, `armv7emsp` and
+  `armv7emdp` (Cortex-M), and for `x64` (unix port, for the tests). Each
+  release has the files, installable with `mip`. Started from Matt
+  Trentini's micropython-msgpackc-native, after a request by Jon Nordby.
+- Tests of the native module: the host tests on the x86-64 unix port
+  (`natmod` flavour), and the device tests on emulated ARM and RISC-V
+  microcontrollers (`tools/test-qemu.sh`), both in CI.
+  `tools/build-esp32.sh BOARD --natmod` builds a test firmware for boards.
+- The fuzzer skips an iteration that runs out of memory instead of failing,
+  so that it runs on small heaps.
 - Tests: JSON corpora (JSONTestSuite and nativejson-benchmark) as round-trip
   data against msgpack-python, `tests/host/test_json_corpus.py`.
 

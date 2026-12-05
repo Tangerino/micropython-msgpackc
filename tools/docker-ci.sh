@@ -3,6 +3,7 @@
 # Ubuntu 24.04 x86-64 container: a check on Linux from macOS or Windows.
 #
 # Usage: tools/docker-ci.sh [flavour...]   (default: standard longlong minimal sanitize)
+# "natmod" is also a flavour here: the host tests on the native module build.
 # Needs Docker. On an ARM computer the x86-64 container is emulated: slow, and
 # the sanitizers do not work under emulation. Run the sanitizer build in a
 # native container instead: DOCKER_PLATFORM=linux/arm64 tools/docker-ci.sh sanitize

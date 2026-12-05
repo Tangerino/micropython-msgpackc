@@ -33,6 +33,7 @@ Time to pack and unpack a list of 20 telemetry records (1 KiB), and heap allocat
 | ESP32, internal RAM | **1204 µs**, 1040 B | 147757 µs, 60928 B | **122.7x** faster | **3833 µs**, 3296 B | 97049 µs, 19680 B | **25.3x** faster |
 | ESP32, PSRAM | **2059 µs**, 1040 B | 169922 µs, 60928 B | **82.5x** faster | **5829 µs**, 3296 B | 118470 µs, 19680 B | **20.3x** faster |
 | ESP32-P4 | **323 µs**, 1040 B | 24668 µs, 60928 B | **76.3x** faster | **791 µs**, 3296 B | 17104 µs, 19680 B | **21.6x** faster |
+| ESP32-P4, native module | **816 µs**, 1680 B | 30993 µs, 60928 B | **38.0x** faster | **1465 µs**, 3296 B | 20369 µs, 19680 B | **13.9x** faster |
 | unix port, Apple Silicon | **2.7 µs**, 1216 B | 196 µs, 120096 B | **74.0x** faster | **16.4 µs**, 5312 B | 169 µs, 38080 B | **10.3x** faster |
 
 <!-- /BENCH-SUMMARY -->
@@ -52,12 +53,29 @@ Time to pack and unpack a list of 20 telemetry records (1 KiB), and heap allocat
 - **Safe on untrusted data**: corrupt or hostile input raises an exception;
   it never crashes the board nor allocates memory it does not need. Tested
   with fuzzing under AddressSanitizer and UndefinedBehaviorSanitizer.
-- Tested on the unix port and on real ESP32 and ESP32-P4 boards; conforms to
+- Tested on the unix port, on emulated ARM and RISC-V microcontrollers and on
+  real ESP32 and ESP32-P4 boards; conforms to
   the cross-language [msgpack-test-suite](https://github.com/kawanet/msgpack-test-suite)
   and interoperates with [msgpack-python](https://github.com/msgpack/msgpack-python).
 - About 12 KiB of flash (15 KiB on RISC-V chips), no RAM reserved, no configuration.
+- **Two ways to get it**: built into the firmware, or as a
+  [native module](natmod/README.md), one `.mpy` file copied to a board that
+  runs the firmware from micropython.org (ESP32 family, RP2040, STM32 and
+  other Cortex-M).
 
 ## Getting started
+
+**No firmware build: the native module.** Each
+[release](https://github.com/Tangerino/micropython-msgpackc/releases/latest)
+has `msgpackc.mpy` for the ESP32 family, RP2040 and Cortex-M boards. One
+command installs it on a board running MicroPython v1.29 (here an ESP32;
+[natmod/README.md](natmod/README.md) has the file of each board):
+
+```bash
+mpremote mip install https://github.com/Tangerino/micropython-msgpackc/releases/latest/download/msgpackc-xtensawin.json
+```
+
+It is the same module, somewhat slower than the firmware build below.
 
 **Just want to try it on an ESP32?** Download a ready-made firmware (ESP32,
 ESP32 with PSRAM, S3, C3, C6, P4) from the
@@ -110,6 +128,7 @@ that `import umsgpack` keeps working: see
 cmodules/                     the module: all you need to add it to a firmware
   micropython.cmake           entry point for USER_C_MODULES (CMake ports)
   msgpackc/modmsgpackc.c      the code
+natmod/                       the same code built as a native module (msgpackc.mpy)
 python/
   msgpackc_aio.py             msgpackc.ALoader (asyncio)
   umsgpack/__init__.py        compatibility package: `import umsgpack` -> msgpackc
@@ -139,6 +158,9 @@ This project stands on the work of others, with gratitude:
 - **Vanya A. Sergeev**, for [u-msgpack-python](https://github.com/vsergeev/u-msgpack-python),
   from which umsgpack was ported, and **WZab**, whose first port to
   MicroPython started it.
+- **Matt Trentini**, for [micropython-msgpackc-native](https://github.com/mattytrentini/micropython-msgpackc-native),
+  the port to the native module API that the `.mpy` build grew from, and
+  **Jon Nordby**, who asked for a module that needs no firmware build.
 - **Damien George and the MicroPython contributors**, for
   [MicroPython](https://github.com/micropython/micropython).
 - **Yusuke Kawasaki**, for the [msgpack-test-suite](https://github.com/kawanet/msgpack-test-suite).

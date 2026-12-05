@@ -13,9 +13,13 @@ as it is. No previous experience with MicroPython builds is needed.
 - [7. The Python helpers](#7-the-python-helpers)
 - [8. Troubleshooting](#8-troubleshooting)
 
-> **Why a build?** `msgpackc` is written in C, so it is compiled *into* the
-> MicroPython firmware: you cannot just copy a file to the board. This repo
-> makes that build a few commands long.
+> **No build at all:** `msgpackc` also comes as a native module, a
+> `msgpackc.mpy` file that you copy to a board running the firmware from
+> micropython.org: ESP32 family, RP2040, STM32 and other Cortex-M. See
+> [natmod/README.md](../natmod/README.md) for the file of your board and the
+> one command that installs it. This guide is about the other way, which is
+> faster at run time: `msgpackc` compiled *into* the MicroPython firmware.
+> This repo makes that build a few commands long.
 
 > **Shortcut for ESP32 boards:** each
 > [release](https://github.com/Tangerino/micropython-msgpackc/releases/latest)

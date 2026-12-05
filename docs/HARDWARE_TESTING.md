@@ -60,6 +60,16 @@ make firmware-test BOARD=ESP32_GENERIC VARIANT=SPIRAM
 (see [INSTALL.md](INSTALL.md#52-choose-your-board) for `BOARD` and
 `VARIANT`). The output is in `build/<board>-<variant>-test/`.
 
+To test the [native module](../natmod/README.md) instead, build the same
+firmware without msgpackc inside, which imports `msgpackc.mpy` from its RAM
+filesystem. The output is in `build/<board>-<variant>-natmod/`, the directory
+to give to `tools/flash-app.sh` in the next step:
+
+```bash
+tools/build-esp32.sh ESP32_GENERIC SPIRAM --natmod
+tools/flash-app.sh /dev/ttyUSB0 build/esp32-generic-spiram-natmod
+```
+
 ## 3. Write only the application
 
 ```bash

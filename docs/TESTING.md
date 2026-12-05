@@ -213,11 +213,13 @@ target:
   `aloader` is skipped (asyncio does not run on that port) and `large` (heap).
 - **boards**: `tools/build-esp32.sh BOARD --natmod` builds the test firmware
   of section 9 without the module, importing `msgpackc.mpy` from its RAM
-  filesystem. Version 1.1.0 was run this way on the ESP32-P4: suite 13/13,
-  differential 3 seeds, conformance 318/318, fuzzer 5,000 iterations.
+  filesystem. Version 1.1.0 was run this way on the ESP32-P4 (suite 13/13) and
+  on an ESP32 with PSRAM (suite 12/12, `large` skipped), both with the
+  differential test on 3 seeds, conformance 318/318 and 5,000 fuzzer
+  iterations.
 
 Xtensa (`xtensawin`: ESP32, S2, S3) has no emulated board in MicroPython: CI
-only builds that file.
+only builds that file, and the board run above is its test.
 
 ## Build configurations
 

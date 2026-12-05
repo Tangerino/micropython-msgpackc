@@ -1,6 +1,6 @@
 [project]
 name = "upmsgpackc"
-version = "1.0.0"
+version = "1.1.0"
 description = "Host-side tooling (tests, benchmarks, formatting) for the msgpackc MicroPython C module"
 requires-python = ">=3.10"
 dependencies = []
@@ -9,6 +9,8 @@ dependencies = []
 dev = [
     "msgpack>=1.1",          # reference implementation for interoperability tests
     "pytest>=8",
+    "pyelftools>=0.31",      # mpy_ld.py, which links the native module
+    "ar>=1.0",
     "mpremote>=1.26",        # run code on the boards
     "pyserial>=3.5",
     "micropython-uncrustify==1.0.0.post1",  # the C formatter MicroPython uses

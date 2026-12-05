@@ -29,10 +29,27 @@ class RAMBlockDev:
             return 0
 
 
+# The native module test firmware (manifest_natmod.py) carries msgpackc.mpy
+# as bytes, to be put on the filesystem.
+try:
+    from _msgpackc_mpy import DATA as _mpy
+except ImportError:
+    _mpy = None
+
 gc.collect()
-# 64 KiB with PSRAM, 16 KiB without: the heap is needed for the tests.
-_bdev = RAMBlockDev(512, 128 if gc.mem_free() > 1_000_000 else 32)
+# 64 KiB with PSRAM, 16 KiB without (32 KiB to hold msgpackc.mpy): the heap is
+# needed for the tests.
+_bdev = RAMBlockDev(512, 128 if gc.mem_free() > 1_000_000 else 64 if _mpy else 32)
 vfs.VfsLfs2.mkfs(_bdev)
 vfs.mount(vfs.VfsLfs2(_bdev), "/")
 del _bdev
+
+if _mpy:
+    # A soft reset empties the RAM filesystem: the file is written at each boot.
+    import sys
+
+    with open("/msgpackc.mpy", "wb") as _f:
+        _f.write(_mpy)
+    del _f, sys.modules["_msgpackc_mpy"], sys
+del _mpy
 gc.collect()

@@ -12,6 +12,8 @@
 #             Linux only: it does not build on macOS, in MicroPython itself)
 #   sanitize  standard + AddressSanitizer + UndefinedBehaviorSanitizer
 #   coverage  the coverage variant, instrumented with gcov
+#   natmod    MicroPython without the module, next to msgpackc.mpy, the native
+#             module build (tools/build-natmod.sh x64): x86-64 Linux only
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -56,20 +58,31 @@ case "$FLAVOUR" in
         strip="$ROOT/tools/strip-keep-symbols.sh" # micropython.syms: for atos
         ;;
     coverage) variant=coverage ;;
+    natmod) ;;
     *) echo "unknown flavour: $FLAVOUR" >&2; exit 2 ;;
 esac
 
 manifest="$ROOT/firmware/manifest_unix.py"
 [[ $variant == minimal ]] && manifest=""  # the minimal variant freezes nothing
+cmodules="$ROOT/cmodules"
+if [[ $FLAVOUR == natmod ]]; then
+    # The port as MicroPython ships it: the module and ALoader come from the .mpy.
+    manifest="$UNIX/variants/standard/manifest.py"
+    cmodules=""
+fi
 
 make -C "$ROOT/micropython/mpy-cross" -j8 >/dev/null
 [[ -f "$ROOT/micropython/lib/micropython-lib/README.md" ]] || make -C "$UNIX" submodules
 make -C "$UNIX" -j8 VARIANT="$variant" BUILD="$ROOT/build/unix-$FLAVOUR" \
-    USER_C_MODULES="$ROOT/cmodules" FROZEN_MANIFEST="$manifest" \
+    USER_C_MODULES="$cmodules" FROZEN_MANIFEST="$manifest" \
     CFLAGS_EXTRA="$cflags" LDFLAGS_EXTRA="$ldflags" PROG=micropython \
     STRIP="$strip" "${extra[@]}"
 if [[ $FLAVOUR == longlong ]] && command -v patchelf >/dev/null; then
     # find the i386 libffi at run time, as MicroPython's CI does
     patchelf --add-rpath /usr/i686-linux-gnu/lib "$ROOT/build/unix-longlong/micropython"
+fi
+if [[ $FLAVOUR == natmod ]]; then
+    "$ROOT/tools/build-natmod.sh" x64
+    cp "$ROOT/build/natmod/x64/msgpackc.mpy" "$ROOT/build/unix-natmod/msgpackc.mpy"
 fi
 echo ">> build/unix-$FLAVOUR/micropython"

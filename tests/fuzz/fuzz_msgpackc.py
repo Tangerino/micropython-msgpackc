@@ -12,6 +12,7 @@
 #
 # Last line: "RESULT: OK ..." or "RESULT: FAIL ...".
 
+import gc
 import io
 import random
 import struct
@@ -186,7 +187,7 @@ def feed_all(data):
     return out, len(u)
 
 
-for it in range(ITER):
+def iteration(it):
     r = random.getrandbits(2)
     if r == 0:
         data = rbytes(random.getrandbits(5))
@@ -199,7 +200,11 @@ for it in range(ITER):
     b = outcome(m.load, io.BytesIO(data))
     key = a[0] if a[0] == "ok" else a[1]
     counts[key] = counts.get(key, 0) + 1
-    if a[0] != b[0] or (a[0] == "exc" and a[1] != b[1]):
+    # Running out of memory is not a disagreement: loads() sizes a container
+    # by the bytes left in the buffer and load() cannot, so on a small heap one
+    # of them may fail to allocate where the other finds the data invalid.
+    oom = ("exc", "MemoryError") in (a, b)
+    if not oom and (a[0] != b[0] or (a[0] == "exc" and a[1] != b[1])):
         fail("loads/load disagree", data, a, b)
     if random.getrandbits(3) == 0:
         # A whole object at the start of the stream must come out of the
@@ -213,12 +218,29 @@ for it in range(ITER):
         o = robj()
         try:
             p = m.dumps(o)
+        except MemoryError:
+            raise
         except Exception as e:
             fail("dumps raised", repr(o)[:80], e)
-            continue
+            return
         back = m.loads(p)
         if norm_loaded(back) != norm(o):
             fail("round trip", repr(o)[:80], repr(back)[:80])
+
+
+# On a small heap (a board, an emulated one) a large random object may not
+# fit: that iteration is skipped, and only a few may be.
+oom = 0
+for it in range(ITER):
+    try:
+        iteration(it)
+    except MemoryError:
+        oom += 1
+        gc.collect()
+if oom:
+    print("iterations skipped for lack of memory:", oom)
+    if oom > ITER // 50:
+        fail("too many iterations skipped for lack of memory", oom)
 
 print("outcomes:", sorted(counts.items()))
 if fails:

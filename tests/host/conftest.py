@@ -1,5 +1,8 @@
 """Shared helpers for the host tests: they drive MicroPython unix builds of
-msgpackc (build/unix-<flavour>/micropython, made by tools/build-unix.sh)."""
+msgpackc (build/unix-<flavour>/micropython, made by tools/build-unix.sh).
+
+The "natmod" flavour is a MicroPython without the module, which imports it
+from build/unix-natmod/msgpackc.mpy, the native module build."""
 
 import os
 import subprocess
@@ -18,10 +21,19 @@ def micropython(flavour):
     return path
 
 
+def micropypath(flavour, *path):
+    """MICROPYPATH for a build: path, then where msgpackc.mpy is (the natmod
+    flavour only), then the frozen modules."""
+    dirs = [str(p) for p in path]
+    if flavour == "natmod":
+        dirs.append(str(micropython(flavour).parent))
+    return ":".join(dirs + [".frozen"])
+
+
 def run_mp(flavour, *args, path=(), heap="512M", timeout=1800, cwd=None):
     """Run a script on a unix build; return its stdout (warnings removed)."""
     env = dict(os.environ)
-    env["MICROPYPATH"] = ":".join([str(p) for p in path] + [".frozen"])
+    env["MICROPYPATH"] = micropypath(flavour, *path)
     proc = subprocess.run(
         [str(micropython(flavour)), "-X", f"heapsize={heap}", *map(str, args)],
         capture_output=True,

@@ -16,7 +16,7 @@ UV := $(shell command -v uv 2>/dev/null)
 # Build directory of the selected ESP32 firmware (see tools/build-esp32.sh).
 fw_dir = build/$(shell echo $(BOARD) | tr 'A-Z_' 'a-z-')$(if $(VARIANT),-$(shell echo $(VARIANT) | tr 'A-Z_' 'a-z-'))$(1)
 
-.PHONY: help setup esp-idf unix unix-all firmware firmware-test deploy flash-app \
+.PHONY: help setup esp-idf unix unix-all natmod firmware firmware-test deploy flash-app \
         test test-quick test-sanitize coverage test-device bench bench-unix bench-board \
         format lint clean
 
@@ -34,6 +34,10 @@ help:
 	@echo "  make test-sanitize         tests on an AddressSanitizer + UBSan build"
 	@echo "  make coverage              line/branch coverage of the module"
 	@echo "  make bench-unix            benchmark on the unix port"
+	@echo
+	@echo "Native module (an .mpy file for a firmware without msgpackc):"
+	@echo "  make natmod ARCH=...       build/natmod/<arch>/msgpackc.mpy (armv6m, armv7m,"
+	@echo "                             armv7emsp, armv7emdp, xtensawin, rv32imc, all)"
 	@echo
 	@echo "Boards (BOARD=$(BOARD) VARIANT=$(VARIANT) PORT=$(PORT)):"
 	@echo "  make firmware              standard firmware with msgpackc"
@@ -53,7 +57,7 @@ setup:
 ifdef UV
 	uv sync
 else
-	python3 -m venv .venv && .venv/bin/pip install -q msgpack pytest mpremote pyserial \
+	python3 -m venv .venv && .venv/bin/pip install -q msgpack pytest mpremote pyserial pyelftools ar \
 	    micropython-uncrustify==1.0.0.post1 ruff==0.11.6
 endif
 
@@ -65,6 +69,10 @@ unix:
 
 unix-all:
 	for f in $(FLAVOURS); do tools/build-unix.sh $$f || exit 1; done
+
+natmod:
+	@test -n "$(ARCH)" || (echo "ARCH=... is required (see tools/build-natmod.sh)" && false)
+	tools/build-natmod.sh $(ARCH)
 
 firmware:
 	tools/build-esp32.sh $(BOARD) $(VARIANT)
@@ -110,11 +118,11 @@ bench-board:
 	$(PY) tools/bench.py run --port $(PORT) --label $(shell echo $(BOARD) | tr 'A-Z_' 'a-z-')$(if $(VARIANT),-$(shell echo $(VARIANT) | tr 'A-Z_' 'a-z-'))
 
 format:
-	.venv/bin/uncrustify -c micropython/tools/uncrustify.cfg -lC --no-backup -q cmodules/msgpackc/*.c
+	.venv/bin/uncrustify -c micropython/tools/uncrustify.cfg -lC --no-backup -q cmodules/msgpackc/*.c natmod/*.c natmod/*.h
 	.venv/bin/ruff format .
 
 lint:
-	.venv/bin/uncrustify -c micropython/tools/uncrustify.cfg -lC --check -q cmodules/msgpackc/*.c
+	.venv/bin/uncrustify -c micropython/tools/uncrustify.cfg -lC --check -q cmodules/msgpackc/*.c natmod/*.c natmod/*.h
 	.venv/bin/ruff format --check .
 	.venv/bin/ruff check .
 

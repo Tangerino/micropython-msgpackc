@@ -47,6 +47,18 @@
 #include <stdint.h>
 #include <string.h>
 
+// This file builds two ways: linked into the firmware as a user C module, or
+// (MSGPACKC_NATMOD, see natmod/) as a native module loaded from an .mpy file.
+// A native module only reaches the firmware through a table of functions:
+// natmod/msgpackc_native.h supplies the rest of what is used here, and the few
+// places that need different code are marked with MSGPACKC_NATMOD.
+#ifndef MSGPACKC_NATMOD
+#define MSGPACKC_NATMOD (0)
+#endif
+
+#if MSGPACKC_NATMOD
+#include "msgpackc_native.h"
+#else
 #include "py/runtime.h"
 #include "py/builtin.h"
 #include "py/mpz.h"
@@ -60,13 +72,17 @@
 #include "py/stackctrl.h"
 #include "py/stream.h"
 #include "py/unicode.h"
+#endif
+
+#define MSGPACKC_VERSION "1.1.0"
 
 // Maximum nesting of arrays and maps, for both packing and unpacking. Each
 // level takes 80 to 128 bytes of C stack on an ESP32, whose MicroPython task
 // has 16 KiB: 32 levels leave room for the VM, the GC and raising an exception
 // at the deepest level. The same limit everywhere means that data packed on
 // one port can be unpacked on any other. On ports with MICROPY_STACK_CHECK the
-// stack is also checked at every level. Override with -DMSGPACKC_MAX_DEPTH=n.
+// stack is also checked at every level (not in a native module, which cannot
+// reach that check). Override with -DMSGPACKC_MAX_DEPTH=n.
 #ifndef MSGPACKC_MAX_DEPTH
 #define MSGPACKC_MAX_DEPTH (32)
 #endif
@@ -75,13 +91,28 @@
 // copy. Keys usually do: the application writes them as literals, which are
 // qstrs (msg["temp"]). Other strings are not looked up: a lookup that fails
 // walks the qstr pools, which costs more than the copy (measured on ESP32-P4).
+// A native module has no choice: the only way it can create a str looks every
+// string up.
 #ifndef MSGPACKC_REUSE_QSTR
-#define MSGPACKC_REUSE_QSTR (1)
+#define MSGPACKC_REUSE_QSTR (!MSGPACKC_NATMOD)
 #endif
 
 /******************************************************************************/
 // Exceptions: the same hierarchy as umsgpack.
 
+#if MSGPACKC_NATMOD
+// The types are filled in when the module is imported (mpy_init). Variables
+// of a native module cannot be static: mpy_ld only relocates global ones.
+#define MSGPACKC_EXCEPTION(name, base) mp_obj_full_type_t msgpackc_exc_##name
+#define mp_type_msgpackc_PackException (*(mp_obj_type_t *)&msgpackc_exc_PackException)
+#define mp_type_msgpackc_UnpackException (*(mp_obj_type_t *)&msgpackc_exc_UnpackException)
+#define mp_type_msgpackc_UnsupportedTypeException (*(mp_obj_type_t *)&msgpackc_exc_UnsupportedTypeException)
+#define mp_type_msgpackc_InsufficientDataException (*(mp_obj_type_t *)&msgpackc_exc_InsufficientDataException)
+#define mp_type_msgpackc_InvalidStringException (*(mp_obj_type_t *)&msgpackc_exc_InvalidStringException)
+#define mp_type_msgpackc_ReservedCodeException (*(mp_obj_type_t *)&msgpackc_exc_ReservedCodeException)
+#define mp_type_msgpackc_UnhashableKeyException (*(mp_obj_type_t *)&msgpackc_exc_UnhashableKeyException)
+#define mp_type_msgpackc_DuplicateKeyException (*(mp_obj_type_t *)&msgpackc_exc_DuplicateKeyException)
+#else
 #define MSGPACKC_EXCEPTION(name, base) \
     static MP_DEFINE_CONST_OBJ_TYPE(mp_type_msgpackc_##name, MP_QSTR_##name, MP_TYPE_FLAG_NONE, \
     make_new, mp_obj_exception_make_new, \
@@ -89,6 +120,7 @@
     attr, mp_obj_exception_attr, \
     parent, &base \
     )
+#endif
 
 MSGPACKC_EXCEPTION(PackException, mp_type_Exception);
 MSGPACKC_EXCEPTION(UnpackException, mp_type_Exception);
@@ -153,19 +185,39 @@ static inline bool len_exceeds_u32(size_t n) {
 // sys.modules: no root pointers are needed, and a soft reset (which empties
 // sys.modules) drops them together with the classes they refer to.
 
+// d[key] of a dict, or MP_OBJ_NULL.
+static mp_obj_t dict_get(mp_obj_t d, mp_obj_t key) {
+    #if MSGPACKC_NATMOD
+    if (mp_binary_op(MP_BINARY_OP_IN, key, d) != mp_const_true) {
+        return MP_OBJ_NULL;
+    }
+    return mp_obj_subscr(d, key, MP_OBJ_SENTINEL);
+    #else
+    mp_map_elem_t *e = mp_map_lookup(mp_obj_dict_get_map(d), key, MP_MAP_LOOKUP);
+    return e == NULL ? MP_OBJ_NULL : e->value;
+    #endif
+}
+
 static mp_obj_t ext_registry(bool create) {
-    mp_map_t *mods = &MP_STATE_VM(mp_loaded_modules_dict).map;
-    mp_map_elem_t *e = mp_map_lookup(mods, MP_OBJ_NEW_QSTR(MP_QSTR__msgpackc_ext), MP_MAP_LOOKUP);
-    if (e != NULL && mp_obj_is_type(e->value, &mp_type_module)) {
-        return e->value;
+    #if MSGPACKC_NATMOD
+    mp_obj_t mods = msgpackc_sys_modules;
+    #else
+    mp_obj_t mods = MP_OBJ_FROM_PTR(&MP_STATE_VM(mp_loaded_modules_dict));
+    #endif
+    mp_obj_t mod = dict_get(mods, MP_OBJ_NEW_QSTR(MP_QSTR__msgpackc_ext));
+    if (mod != MP_OBJ_NULL && mp_obj_is_type(mod, &mp_type_module)) {
+        return mod;
     }
     if (!create) {
         return MP_OBJ_NULL;
     }
-    if (e != NULL) {
-        mp_map_lookup(mods, MP_OBJ_NEW_QSTR(MP_QSTR__msgpackc_ext), MP_MAP_LOOKUP_REMOVE_IF_FOUND);
+    #if !MSGPACKC_NATMOD
+    if (mod != MP_OBJ_NULL) {
+        // mp_obj_new_module() would return this object instead of a new module.
+        mp_map_lookup(mp_obj_dict_get_map(mods), MP_OBJ_NEW_QSTR(MP_QSTR__msgpackc_ext), MP_MAP_LOOKUP_REMOVE_IF_FOUND);
     }
-    mp_obj_t mod = mp_obj_new_module(MP_QSTR__msgpackc_ext);
+    #endif
+    mod = mp_obj_new_module(MP_QSTR__msgpackc_ext);
     mp_obj_t globals = MP_OBJ_FROM_PTR(mp_obj_module_get_globals(mod));
     mp_obj_dict_store(globals, MP_OBJ_NEW_QSTR(MP_QSTR_custom), mp_obj_new_dict(0));
     mp_obj_dict_store(globals, MP_OBJ_NEW_QSTR(MP_QSTR_builtins), mp_obj_new_dict(0));
@@ -182,15 +234,21 @@ static mp_obj_t ext_dict(mp_obj_t reg, qstr name) {
     return d;
 }
 
-// The map of a registry dict, or NULL if there is no registry or it is empty
+// A registry dict, or MP_OBJ_NULL if there is no registry or the dict is empty
 // (the common case, which then costs nothing per packed object).
-static mp_map_t *ext_map(qstr name) {
+static mp_obj_t ext_used_dict(qstr name) {
     mp_obj_t reg = ext_registry(false);
     if (reg == MP_OBJ_NULL) {
-        return NULL;
+        return MP_OBJ_NULL;
     }
-    mp_map_t *map = mp_obj_dict_get_map(ext_dict(reg, name));
-    return map->used ? map : NULL;
+    mp_obj_t d = ext_dict(reg, name);
+    return mp_obj_dict_get_map(d)->used ? d : MP_OBJ_NULL;
+}
+
+// The same, as the map of the dict or NULL.
+static mp_map_t *ext_map(qstr name) {
+    mp_obj_t d = ext_used_dict(name);
+    return d == MP_OBJ_NULL ? NULL : mp_obj_dict_get_map(d);
 }
 
 // The dicts built from **options, handed to the ext packb/unpackb methods.
@@ -212,8 +270,18 @@ static mp_obj_t kw_get(mp_map_t *kw, qstr name) {
     if (kw == NULL || kw->used == 0) {
         return MP_OBJ_NULL;
     }
+    #if MSGPACKC_NATMOD
+    // Keyword names are always qstrs: compared by identity.
+    for (size_t i = 0; i < kw->alloc; i++) {
+        if (mp_map_slot_is_filled(kw, i) && kw->table[i].key == MP_OBJ_NEW_QSTR(name)) {
+            return kw->table[i].value;
+        }
+    }
+    return MP_OBJ_NULL;
+    #else
     mp_map_elem_t *e = mp_map_lookup(kw, MP_OBJ_NEW_QSTR(name), MP_MAP_LOOKUP);
     return e == NULL ? MP_OBJ_NULL : e->value;
+    #endif
 }
 
 static bool kw_flag(mp_map_t *kw, qstr name) {
@@ -332,7 +400,20 @@ static void pk_int64(packer_t *p, int64_t x) {
 
 // An int object that is not a small int.
 static void pk_bigint(packer_t *p, mp_obj_t o) {
-    #if MICROPY_LONGINT_IMPL == MICROPY_LONGINT_IMPL_MPZ
+    #if MSGPACKC_NATMOD
+    // The firmware's int representation is not known here: the value is taken
+    // apart with Python-level shifts.
+    uint64_t bits;
+    bool negative;
+    if (!native_int_to_bits64(o, &bits, &negative)) {
+        raise_unsupported_msg(negative ? MP_ERROR_TEXT("huge signed int") : MP_ERROR_TEXT("huge unsigned int"));
+    }
+    if (negative || bits <= INT64_MAX) {
+        pk_int64(p, (int64_t)bits);
+    } else {
+        pk_hdr64(p, 0xcf, bits);
+    }
+    #elif MICROPY_LONGINT_IMPL == MICROPY_LONGINT_IMPL_MPZ
     // Read the mpz digits directly. mp_obj_int_to_bytes_impl() with an
     // overflow check is not enough: it lets -2**64 through as 0.
     const mpz_t *z = &((mp_obj_int_t *)MP_OBJ_TO_PTR(o))->mpz;
@@ -567,7 +648,10 @@ static void pk_custom_ext(packer_t *p, mp_obj_t o) {
 // Instances of subclasses of the native types (and native subtypes such as
 // namedtuple), in the order umsgpack tests them with isinstance().
 static void pk_subclass(packer_t *p, mp_obj_t o, const mp_obj_type_t *type) {
-    static const mp_obj_type_t *const natives[] = {
+    #if !MSGPACKC_NATMOD // there the addresses are only known at run time
+    static
+    #endif
+    const mp_obj_type_t *const natives[] = {
         &mp_type_int,
         #if MICROPY_PY_BUILTINS_FLOAT
         &mp_type_float,
@@ -735,7 +819,7 @@ typedef struct _unpacker_t {
     mp_obj_t stream;
     const mp_stream_p_t *sp; // NULL: use the read method instead
     mp_obj_t read_meth[3];
-    mp_map_t *packers;       // registered ext types, NULL if none
+    mp_obj_t packers;        // dict of registered ext types, MP_OBJ_NULL if none
     mp_map_t *kw;            // **options, for the ext unpackb methods
     mp_obj_t options;
     uint16_t depth;
@@ -902,20 +986,20 @@ static void up_revalidate(unpacker_t *u) {
 static mp_obj_t up_ext(unpacker_t *u, size_t n) {
     mp_int_t ext_type = (int8_t)up_read(u, 1)[0];
     mp_obj_t data = up_bin(u, n);
-    mp_map_elem_t *e = NULL;
-    if (u->packers != NULL) {
-        e = mp_map_lookup(u->packers, MP_OBJ_NEW_SMALL_INT(ext_type), MP_MAP_LOOKUP);
+    mp_obj_t cls = MP_OBJ_NULL;
+    if (u->packers != MP_OBJ_NULL) {
+        cls = dict_get(u->packers, MP_OBJ_NEW_SMALL_INT(ext_type));
     }
-    if (e == NULL) {
+    if (cls == MP_OBJ_NULL) {
         // Same text as umsgpack's f"ext_type: 0x{ext_type:0X}"
-        if (ext_type < 0) {
-            mp_raise_msg_varg(&mp_type_msgpackc_UnsupportedTypeException,
-                MP_ERROR_TEXT("ext_type: 0x-%X"), (unsigned int)-ext_type);
-        }
-        mp_raise_msg_varg(&mp_type_msgpackc_UnsupportedTypeException,
-            MP_ERROR_TEXT("ext_type: 0x%X"), (unsigned int)ext_type);
+        vstr_t vstr;
+        mp_print_t print;
+        vstr_init_print(&vstr, 24, &print);
+        mp_printf(&print, ext_type < 0 ? "ext_type: 0x-%X" : "ext_type: 0x%X",
+            (unsigned int)(ext_type < 0 ? -ext_type : ext_type));
+        nlr_raise(mp_obj_new_exception_arg1(&mp_type_msgpackc_UnsupportedTypeException,
+            mp_obj_new_str_from_vstr(&vstr)));
     }
-    mp_obj_t cls = e->value;
     mp_obj_t dest[4];
     mp_load_method_maybe(cls, MP_QSTR_unpackb, dest);
     if (dest[0] == MP_OBJ_NULL) {
@@ -1023,19 +1107,27 @@ static mp_obj_t up_map(unpacker_t *u, size_t n) {
         mp_raise_NotImplementedError(MP_ERROR_TEXT("OrderedDict not available"));
     }
     #endif
+    #if !MSGPACKC_NATMOD
     mp_map_t *map = mp_obj_dict_get_map(d);
+    #endif
     for (size_t i = 0; i < n; i++) {
         u->key = true;
         mp_obj_t k = list_to_tuple(up_obj(u));
         up_check_hashable(u, k);
+        #if MSGPACKC_NATMOD
+        // Two lookups, through the operators of the dict.
+        bool duplicate = mp_binary_op(MP_BINARY_OP_IN, k, d) == mp_const_true;
+        #else
         // A single lookup both detects a duplicate and reserves the slot. The
         // slot stays valid while the value is decoded: nothing else can reach
         // this dict until it is returned.
         mp_map_elem_t *e = mp_map_lookup(map, k, MP_MAP_LOOKUP_ADD_IF_NOT_FOUND);
+        bool duplicate = e->value != MP_OBJ_NULL;
+        #endif
         if (!key_is_simple(k)) {
             up_revalidate(u);
         }
-        if (e->value != MP_OBJ_NULL) {
+        if (duplicate) {
             vstr_t vstr;
             mp_print_t print;
             vstr_init_print(&vstr, 32, &print);
@@ -1047,7 +1139,11 @@ static mp_obj_t up_map(unpacker_t *u, size_t n) {
             nlr_raise(mp_obj_new_exception_arg1(&mp_type_msgpackc_DuplicateKeyException,
                 mp_obj_new_str_from_vstr(&vstr)));
         }
+        #if MSGPACKC_NATMOD
+        mp_obj_dict_store(d, k, up_obj(u));
+        #else
         e->value = up_obj(u);
+        #endif
     }
     u->depth--;
     return d;
@@ -1175,7 +1271,7 @@ static void unpacker_init(unpacker_t *u, mp_map_t *kw) {
     u->use_tuple = kw_flag(kw, MP_QSTR_use_tuple);
     u->use_ordered_dict = kw_flag(kw, MP_QSTR_use_ordered_dict);
     u->allow_invalid_utf8 = kw_flag(kw, MP_QSTR_allow_invalid_utf8);
-    u->packers = ext_map(MP_QSTR_packers);
+    u->packers = ext_used_dict(MP_QSTR_packers);
 }
 
 static void unpacker_set_buffer(unpacker_t *u, mp_obj_t src, const byte *buf, size_t len) {
@@ -1480,6 +1576,29 @@ static mp_obj_t unpacker_unary_op(mp_unary_op_t op, mp_obj_t self_in) {
     }
 }
 
+#if MSGPACKC_NATMOD
+// Qstr values and the addresses of firmware objects are only known when the
+// module is loaded, so the type is filled in then (mpy_init).
+mp_map_elem_t unpacker_locals_dict_table[3];
+// In constant data the type is named directly: mpy_ld relocates the reference.
+#undef mp_type_dict
+static MP_DEFINE_CONST_DICT(unpacker_locals_dict, unpacker_locals_dict_table);
+#define mp_type_dict (*mp_fun_table.type_dict)
+mp_obj_full_type_t msgpackc_unpacker_type;
+
+static void unpacker_type_init(void) {
+    unpacker_locals_dict_table[0] = (mp_map_elem_t) { MP_OBJ_NEW_QSTR(MP_QSTR_feed), MP_OBJ_FROM_PTR(&unpacker_feed_obj) };
+    unpacker_locals_dict_table[1] = (mp_map_elem_t) { MP_OBJ_NEW_QSTR(MP_QSTR_next_raw), MP_OBJ_FROM_PTR(&unpacker_next_raw_obj) };
+    unpacker_locals_dict_table[2] = (mp_map_elem_t) { MP_OBJ_NEW_QSTR(MP_QSTR_reset), MP_OBJ_FROM_PTR(&unpacker_reset_obj) };
+    msgpackc_unpacker_type.base.type = &mp_type_type;
+    msgpackc_unpacker_type.flags = MP_TYPE_FLAG_ITER_IS_ITERNEXT;
+    msgpackc_unpacker_type.name = MP_QSTR_Unpacker;
+    MP_OBJ_TYPE_SET_SLOT(&msgpackc_unpacker_type, make_new, unpacker_make_new, 0);
+    MP_OBJ_TYPE_SET_SLOT(&msgpackc_unpacker_type, iter, unpacker_iternext, 1);
+    MP_OBJ_TYPE_SET_SLOT(&msgpackc_unpacker_type, unary_op, unpacker_unary_op, 2);
+    MP_OBJ_TYPE_SET_SLOT(&msgpackc_unpacker_type, locals_dict, &unpacker_locals_dict, 3);
+}
+#else
 static const mp_rom_map_elem_t unpacker_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_feed), MP_ROM_PTR(&unpacker_feed_obj) },
     { MP_ROM_QSTR(MP_QSTR_next_raw), MP_ROM_PTR(&unpacker_next_raw_obj) },
@@ -1496,6 +1615,7 @@ static MP_DEFINE_CONST_OBJ_TYPE(
     unary_op, unpacker_unary_op,
     locals_dict, &unpacker_locals_dict
     );
+#endif
 
 /******************************************************************************/
 // ext_serializable(ext_type, example=None): class decorator.
@@ -1516,16 +1636,16 @@ static mp_obj_t ext_register(size_t n_args, const mp_obj_t *args) {
     mp_obj_t reg = ext_registry(true);
     mp_obj_t packers = ext_dict(reg, MP_QSTR_packers);
     mp_obj_t custom = ext_dict(reg, MP_QSTR_custom);
-    mp_map_elem_t *e = mp_map_lookup(mp_obj_dict_get_map(packers), ext_type, MP_MAP_LOOKUP);
-    if (e != NULL) {
+    mp_obj_t other = dict_get(packers, ext_type);
+    if (other != MP_OBJ_NULL) {
         vstr_t vstr;
         mp_print_t print;
         vstr_init_print(&vstr, 48, &print);
         mp_printf(&print, "Ext type %d already registered with class ", (int)t);
-        mp_obj_print_helper(&print, e->value, PRINT_REPR);
+        mp_obj_print_helper(&print, other, PRINT_REPR);
         nlr_raise(mp_obj_new_exception_arg1(&mp_type_ValueError, mp_obj_new_str_from_vstr(&vstr)));
     }
-    if (mp_map_lookup(mp_obj_dict_get_map(custom), cls, MP_MAP_LOOKUP) != NULL) {
+    if (dict_get(custom, cls) != MP_OBJ_NULL) {
         vstr_t vstr;
         mp_print_t print;
         vstr_init_print(&vstr, 48, &print);
@@ -1555,21 +1675,70 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(msgpackc_ext_serializable_obj, 1, 2, 
 // Module
 
 // Module attributes that are not constants: the registry dicts (as umsgpack
-// exposes them) and ALoader, which is Python code in msgpackc_aio.py.
+// exposes them) and ALoader, which is Python code in msgpackc_aio.py. In a
+// native module that code is part of the same .mpy file, so ALoader is an
+// ordinary global there.
 static mp_obj_t msgpackc___getattr__(mp_obj_t attr) {
-    qstr name = mp_obj_str_get_qstr(attr);
-    if (name == MP_QSTR_custom || name == MP_QSTR_builtins || name == MP_QSTR_packers) {
-        return ext_dict(ext_registry(true), name);
+    // The name of an attribute is always a qstr: compared by identity.
+    if (attr == MP_OBJ_NEW_QSTR(MP_QSTR_custom)) {
+        return ext_dict(ext_registry(true), MP_QSTR_custom);
     }
-    if (name == MP_QSTR_ALoader) {
+    if (attr == MP_OBJ_NEW_QSTR(MP_QSTR_builtins)) {
+        return ext_dict(ext_registry(true), MP_QSTR_builtins);
+    }
+    if (attr == MP_OBJ_NEW_QSTR(MP_QSTR_packers)) {
+        return ext_dict(ext_registry(true), MP_QSTR_packers);
+    }
+    #if !MSGPACKC_NATMOD
+    if (attr == MP_OBJ_NEW_QSTR(MP_QSTR_ALoader)) {
         mp_obj_t mod = mp_import_name(MP_QSTR_msgpackc_aio, mp_const_none, MP_OBJ_NEW_SMALL_INT(0));
         return mp_load_attr(mod, MP_QSTR_ALoader);
     }
+    #endif
     return MP_OBJ_NULL;
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(msgpackc___getattr___obj, msgpackc___getattr__);
 
-static MP_DEFINE_STR_OBJ(msgpackc_version_obj, "1.0.0");
+#if MSGPACKC_NATMOD
+
+static void exception_init(qstr name, mp_obj_full_type_t *type, const mp_obj_type_t *base) {
+    mp_obj_exception_init(type, name, base);
+    mp_store_global(name, MP_OBJ_FROM_PTR(type));
+}
+
+// Called when the .mpy file is imported: the globals that the firmware build
+// keeps in a constant table are created here.
+mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw, mp_obj_t *args) {
+    MP_DYNRUNTIME_INIT_ENTRY
+
+    msgpackc_native_init();
+
+    exception_init(MP_QSTR_PackException, &msgpackc_exc_PackException, &mp_type_Exception);
+    exception_init(MP_QSTR_UnpackException, &msgpackc_exc_UnpackException, &mp_type_Exception);
+    exception_init(MP_QSTR_UnsupportedTypeException, &msgpackc_exc_UnsupportedTypeException, &mp_type_msgpackc_PackException);
+    exception_init(MP_QSTR_InsufficientDataException, &msgpackc_exc_InsufficientDataException, &mp_type_msgpackc_UnpackException);
+    exception_init(MP_QSTR_InvalidStringException, &msgpackc_exc_InvalidStringException, &mp_type_msgpackc_UnpackException);
+    exception_init(MP_QSTR_ReservedCodeException, &msgpackc_exc_ReservedCodeException, &mp_type_msgpackc_UnpackException);
+    exception_init(MP_QSTR_UnhashableKeyException, &msgpackc_exc_UnhashableKeyException, &mp_type_msgpackc_UnpackException);
+    exception_init(MP_QSTR_DuplicateKeyException, &msgpackc_exc_DuplicateKeyException, &mp_type_msgpackc_UnpackException);
+    unpacker_type_init();
+
+    mp_store_global(MP_QSTR___version__, mp_obj_new_str(MSGPACKC_VERSION, sizeof(MSGPACKC_VERSION) - 1));
+    mp_store_global(MP_QSTR___getattr__, MP_OBJ_FROM_PTR(&msgpackc___getattr___obj));
+    mp_store_global(MP_QSTR_dumps, MP_OBJ_FROM_PTR(&msgpackc_dumps_obj));
+    mp_store_global(MP_QSTR_dump, MP_OBJ_FROM_PTR(&msgpackc_dump_obj));
+    mp_store_global(MP_QSTR_loads, MP_OBJ_FROM_PTR(&msgpackc_loads_obj));
+    mp_store_global(MP_QSTR_load, MP_OBJ_FROM_PTR(&msgpackc_load_obj));
+    mp_store_global(MP_QSTR_Unpacker, MP_OBJ_FROM_PTR(&msgpackc_unpacker_type));
+    mp_store_global(MP_QSTR_ext_serializable, MP_OBJ_FROM_PTR(&msgpackc_ext_serializable_obj));
+    mp_store_global(MP_QSTR_float_precision, MP_OBJ_NEW_QSTR(MSGPACKC_FLOAT_PRECISION));
+
+    MP_DYNRUNTIME_INIT_EXIT
+}
+
+#else
+
+static MP_DEFINE_STR_OBJ(msgpackc_version_obj, MSGPACKC_VERSION);
 
 static const mp_rom_map_elem_t msgpackc_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR_msgpackc) },
@@ -1599,3 +1768,5 @@ const mp_obj_module_t mp_module_msgpackc = {
 };
 
 MP_REGISTER_MODULE(MP_QSTR_msgpackc, mp_module_msgpackc);
+
+#endif // MSGPACKC_NATMOD

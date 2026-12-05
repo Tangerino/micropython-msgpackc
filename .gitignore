@@ -21,5 +21,10 @@ __pycache__/
 .vscode/
 .DS_Store
 
+# Left in natmod/ by an interrupted native module build
+natmod/*.mpy
+natmod/build-*/
+natmod/.mpy_ld_cache-*/
+
 # Test leftovers
 *.tmp

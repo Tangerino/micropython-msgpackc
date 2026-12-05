@@ -37,6 +37,28 @@ If the problem is a crash or a security issue caused by crafted data, see
 6. Update the documentation (`docs/USAGE.md` for anything visible from
    Python) and `CHANGELOG.md`.
 
+## Repository layout
+
+```
+cmodules/                     the module: all you need to add it to a firmware
+  micropython.cmake           entry point for USER_C_MODULES (CMake ports)
+  msgpackc/modmsgpackc.c      the code
+natmod/                       the same code built as a native module (msgpackc.mpy)
+python/
+  msgpackc_aio.py             msgpackc.ALoader (asyncio)
+  umsgpack/__init__.py        compatibility package: `import umsgpack` -> msgpackc
+firmware/                     manifests of the firmware built here
+tests/                        test programs (see docs/TESTING.md)
+bench/bench.py                the benchmark
+tools/                        build, flash, test and benchmark scripts
+micropython/                  MicroPython v1.29.0 (git submodule)
+third_party/                  umsgpack, msgpack-test-suite and JSON corpora, for the tests
+```
+
+The ESP-IDF and the Espressif toolchains are installed in `tools/esp-idf`
+and `tools/espressif` by `make esp-idf`; like `build/`, they are not part of
+the repository.
+
 ## Code style
 
 - **C**: the MicroPython style, enforced with its own uncrustify

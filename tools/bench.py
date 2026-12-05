@@ -86,6 +86,9 @@ ORDER = {
 }
 
 
+# The runs of the short table in README.md; the report has them all.
+SUMMARY = ("esp32", "esp32-psram", "esp32-psram-natmod", "esp32-p4")
+
 SIZES = RESULTS / "firmware-size.json"
 
 
@@ -199,12 +202,16 @@ def readme_summary(runs):
         start,
         "",
         "Time to pack and unpack a list of 20 telemetry records (1 KiB), and heap"
-        " allocated, per call ([all the figures](docs/BENCHMARKS.md)):",
+        " allocated, per call, measured on boards; built into the firmware unless"
+        " the row says native module. Every payload and board, and the method, are"
+        " in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).",
         "",
         "| | msgpackc dumps | umsgpack dumps | | msgpackc loads | umsgpack loads | |",
         "|---|--:|--:|--:|--:|--:|--:|",
     ]
     for run in runs:
+        if run["label"] not in SUMMARY:
+            continue
         by = {(r["payload"], r["lib"]): r for r in run["results"]}
         c, u = by.get((SUMMARY_PAYLOAD, "msgpackc")), by.get((SUMMARY_PAYLOAD, "umsgpack"))
         if not c or not u:

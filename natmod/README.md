@@ -8,7 +8,10 @@ to be built with msgpackc; the release firmware from micropython.org is enough.
 ## Which file
 
 Each [release](https://github.com/Tangerino/micropython-msgpackc/releases/latest)
-has one file per architecture, for MicroPython v1.29:
+has one file per architecture. They need MicroPython v1.29 (`.mpy` version
+6.3): another version refuses the file at import with
+`ValueError: incompatible .mpy file`, and needs a
+[build](#build-it) against its own sources, or the firmware build.
 
 | Your board | File |
 |---|---|

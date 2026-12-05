@@ -124,6 +124,11 @@ The first two run in CI on every push. Where each file of version 1.1.0 ran:
 | `rv32imc` | emulated RISC-V 32 (qemu virt, the float ABI of the ESP32-C3 and C6), and an ESP32-P4 board |
 | `xtensawin` | an ESP32 board (ESP32-PICO-V3-02); MicroPython has no emulated Xtensa board, so CI only builds this file |
 
+The release itself was checked on an ESP32 running the v1.29.0 firmware
+from micropython.org: the `mip` command above installed
+`msgpackc-xtensawin.mpy` of release 1.1.0, and the example of the main
+README ran with the output shown there.
+
 Before the two builds shared one source, the native port passed the device
 tests on four boards: ESP32 (ESP32-PICO-V3-02), ESP32-P4, Raspberry Pi Pico
 and STM32L496G-DISCO, the last two running the firmware from micropython.org.

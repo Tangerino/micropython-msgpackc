@@ -23,9 +23,25 @@ has one file per architecture. They need MicroPython v1.29 (`.mpy` version
 | Cortex-M7 boards whose firmware has double precision floats: STM32F7, STM32H7... | `msgpackc-armv7emdp.mpy` |
 
 The two Cortex-M4/M7 files differ in the float format of the firmware, not in
-the chip. `print(1 / 3)` on the board tells which one it has: `0.3333333` is
-single precision, `0.3333333333333333` is double. The module checks this when
-it is imported and raises `ValueError` if the file is the wrong one.
+the chip. `print(1 / 3)` on the board tells which one it has: about 8 digits
+(`0.33333334`) is single precision, 16 digits (`0.3333333333333333`) is
+double. The module checks this when it is imported and raises `ValueError` if
+the file is the wrong one.
+
+Not sure which file? This command asks the board, and prints the architecture
+to use in the file name:
+
+```bash
+mpremote exec "import sys; a = sys.implementation._mpy >> 10 & 15; print(('armv7emdp' if a == 8 else None) if 1 + 1e-10 > 1 else {4: 'armv6m', 5: 'armv7m', 6: 'armv7m', 7: 'armv7emsp', 8: 'armv7emsp', 10: 'xtensawin', 11: 'rv32imc'}.get(a))"
+```
+
+`None` means that no file of the release fits: an ESP8266 (`xtensa`), a
+64-bit or x86 port, or a firmware with double precision floats on anything
+but a Cortex-M7 with a double precision FPU. There, msgpackc has to be
+[built into the firmware](../docs/INSTALL.md#6-add-msgpackc-to-your-own-micropython-build).
+
+A file that is not for the board does no harm: `import msgpackc` raises
+`ValueError`, and installing the right file replaces it.
 
 ## Install
 

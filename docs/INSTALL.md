@@ -311,7 +311,9 @@ running esptool by hand with `-b 115200`.
 
 **`ImportError: no module named 'msgpackc'`** on the board: the board runs a
 firmware without the module (for example one downloaded from
-micropython.org). Build and flash it as in section 5.
+micropython.org). Install the native module
+([natmod/README.md](../natmod/README.md)), or build and flash a firmware as
+in section 5.
 
 **`ImportError: no module named 'msgpackc_aio'`** when using
 `msgpackc.ALoader`: your firmware does not include the helper; copy it as in

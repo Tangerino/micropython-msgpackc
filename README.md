@@ -15,15 +15,37 @@ same API, options, exceptions and bytes on the wire.
 ## Install
 
 On a board running MicroPython v1.29 from micropython.org, one command from
-your computer (here for an ESP32; the [table below](#compatibility) has the
-other boards):
+your computer, with
+[mpremote](https://docs.micropython.org/en/latest/reference/mpremote.html)
+(`pip install mpremote`). For an ESP32:
 
 ```bash
 mpremote mip install https://github.com/Tangerino/micropython-msgpackc/releases/latest/download/msgpackc-xtensawin.json
 ```
 
-It copies one file, `msgpackc.mpy`, to the board. Nothing is compiled and the
-firmware is not touched.
+For another board, replace `xtensawin` in the command with the architecture
+of yours:
+
+| Your board | Architecture | Tested on |
+|---|---|---|
+| ESP32, ESP32-S2, ESP32-S3 | `xtensawin` | an ESP32 board |
+| ESP32-C3, ESP32-C6, ESP32-P4 | `rv32imc` | an ESP32-P4 board, emulator |
+| Raspberry Pi Pico (RP2040), Cortex-M0/M0+ | `armv6m` | emulator only |
+| Cortex-M3 | `armv7m` | emulator only |
+| Cortex-M4/M7, single precision firmware (STM32F4, STM32L4...) | `armv7emsp` | emulator only |
+| Cortex-M7, double precision firmware (STM32F7, STM32H7...) | `armv7emdp` | emulator only |
+
+The command copies one file, `msgpackc.mpy`, to the board. Nothing is
+compiled and the firmware is not touched. Not sure of the architecture?
+[One command asks the board](natmod/README.md#which-file). A board refuses a
+file that is not for it, with `ValueError` at `import msgpackc`, so trying
+one does no harm.
+
+"Tested on" is where the test suites of version 1.1.0 ran; "emulator" is
+MicroPython's QEMU port, in CI. [natmod/README.md](natmod/README.md) has the
+details, and what the native module costs against the firmware build. A board
+that is not in the table needs msgpackc
+[built into its firmware](#built-into-the-firmware).
 
 ## Use
 
@@ -63,23 +85,6 @@ Time to pack and unpack a list of 20 telemetry records (1 KiB), and heap allocat
 | ESP32-P4 | **323 µs**, 1040 B | 24668 µs, 60928 B | **76.3x** faster | **791 µs**, 3296 B | 17104 µs, 19680 B | **21.6x** faster |
 
 <!-- /BENCH-SUMMARY -->
-
-## Compatibility
-
-MicroPython v1.29. The native module is one file per architecture:
-
-| Your board | `mip install` ...`/msgpackc-<arch>.json` | Run on |
-|---|---|---|
-| ESP32, ESP32-S2, ESP32-S3 | `xtensawin` | an ESP32 board |
-| ESP32-C3, ESP32-C6, ESP32-P4 | `rv32imc` | an ESP32-P4 board, emulator |
-| Raspberry Pi Pico (RP2040), Cortex-M0/M0+ | `armv6m` | emulator only |
-| Cortex-M3 | `armv7m` | emulator only |
-| Cortex-M4/M7, single precision firmware (STM32F4, STM32L4...) | `armv7emsp` | emulator only |
-| Cortex-M7, double precision firmware (STM32F7, STM32H7...) | `armv7emdp` | emulator only |
-
-"Run on" is where the test suites of version 1.1.0 ran; "emulator" is
-MicroPython's QEMU port, in CI. [natmod/README.md](natmod/README.md) has the
-details, and what the native module costs against the firmware build.
 
 ## Built into the firmware
 
